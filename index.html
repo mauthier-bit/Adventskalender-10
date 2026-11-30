@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>Adventsphysik</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;700;800&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: a winter-night board — draw strip on top, 24 perforated doors below, task opens as a large overlay for the smartboard. Single deliberate night look. */
+:root {
+  --night: #0f1d33;
+  --night-2: #182b4a;
+  --night-3: #23395d;
+  --snow: #f4f0e6;
+  --paper: #fbf7ec;
+  --ink: #1d2433;
+  --gold: #e8b64a;
+  --gold-soft: #f3d58f;
+  --pine: #235b4b;
+  --berry: #9d3443;
+  --spruce: #2e4d7c;
+  --muted: #a7b6cc;
+  --good: #3c9a62;
+  --bad: #d0545f;
+  --display: "Grandstander", "Comic Sans MS", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: radial-gradient(120% 80% at 50% 0%, var(--night-2), var(--night) 70%) fixed, var(--night);
+  color: var(--snow);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#snowFront { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+.wrap {
+  position: relative; z-index: 1;
+  max-width: 1120px; margin: 0 auto;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 22px;
+}
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 20px; }
+h1 { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; margin: 0; color: var(--gold-soft); letter-spacing: .01em; text-wrap: balance; }
+.sub { margin: 6px 0 0; color: var(--muted); font-weight: 600; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.btn {
+  border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 800;
+  background: var(--night-3); color: var(--snow);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.btn:hover { background: #2c4670; }
+.btn.gold { background: var(--gold); color: var(--ink); }
+.btn.gold:hover { background: var(--gold-soft); }
+.btn.big { font-size: 1.25rem; padding: 14px 26px; }
+.btn.ghost { background: transparent; color: var(--muted); padding: 8px 10px; text-decoration: underline; text-underline-offset: 3px; }
+.btn.ghost:hover { color: var(--snow); background: transparent; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.notice { background: rgba(232,182,74,.12); border: 1px solid rgba(232,182,74,.45); color: var(--gold-soft); padding: 10px 14px; border-radius: 12px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.notice .btn { padding: 6px 14px; }
+
+/* Draw strip */
+.draw {
+  background: rgba(24,43,74,.82); border: 1px solid rgba(167,182,204,.18);
+  border-radius: 20px; padding: 18px 20px;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px 20px; align-items: center;
+}
+.draw .label { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+.who { font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 6vw, 3.6rem); line-height: 1.05; color: var(--snow); min-height: 1.1em; overflow-wrap: anywhere; }
+.who.idle { color: var(--muted); font-size: clamp(1.4rem, 3.6vw, 2rem); font-weight: 700; }
+.who.rolling { color: var(--gold-soft); }
+.who.chosen { color: var(--gold); animation: pop .5s ease-out; }
+.hint { margin: 4px 0 0; color: var(--muted); font-weight: 600; }
+.draw-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.progress { font-size: .9rem; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) {
+  .draw { grid-template-columns: 1fr; }
+  .draw-actions { align-items: stretch; }
+}
+
+/* Door board */
+.board {
+  display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 14px;
+  padding: 18px; border-radius: 24px;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(232,182,74,.08), transparent 40%),
+    linear-gradient(160deg, #1a3155, #12223d);
+  border: 1px solid rgba(232,182,74,.25);
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
+}
+@media (max-width: 900px) { .board { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+@media (max-width: 520px) { .board { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; padding: 12px; } }
+.door {
+  position: relative; aspect-ratio: 1 / 1.12; max-width: 100%;
+  border: 0; border-radius: 10px; padding: 0;
+  background: var(--c, var(--pine)); color: var(--gold);
+  font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 4.4vw, 2.6rem);
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 2px rgba(0,0,0,.18), 0 6px 0 rgba(0,0,0,.28);
+  transition: transform .15s ease, box-shadow .15s ease;
+  overflow: hidden;
+}
+.door::after { /* perforated cut line */
+  content: ""; position: absolute; inset: 7px; border-radius: 6px;
+  border: 2px dashed rgba(244,240,230,.32); pointer-events: none;
+}
+.door.arch { border-radius: 50% 50% 10px 10px / 30% 30% 10px 10px; }
+.door.arch::after { border-radius: 50% 50% 6px 6px / 30% 30% 6px 6px; }
+.door.c1 { --c: var(--pine); }
+.door.c2 { --c: var(--berry); }
+.door.c3 { --c: var(--spruce); }
+.door.d24 { --c: var(--gold); color: var(--berry); }
+.door.d24::after { border-color: rgba(157,52,67,.45); }
+.door .knob { position: absolute; right: 16%; top: 54%; width: 9px; height: 9px; border-radius: 50%; background: rgba(244,240,230,.55); }
+.door:not(.open):hover { transform: translateY(-3px) rotate(-1deg); box-shadow: inset 0 0 0 2px rgba(0,0,0,.18), 0 9px 0 rgba(0,0,0,.28); }
+.door.open {
+  background: var(--paper); color: var(--ink); cursor: pointer;
+  box-shadow: inset 0 0 0 2px rgba(0,0,0,.08), inset 0 8px 18px rgba(0,0,0,.18);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.door.open::after { border: 0; }
+.door.open::before { /* the swung-open leaf, seen edge on */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 11%;
+  background: var(--c); box-shadow: 3px 0 6px rgba(0,0,0,.25);
+}
+.door.open .pic { font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1; }
+.door.open .num { position: absolute; top: 6px; right: 9px; font-size: .9rem; color: var(--berry); }
+.door.open .kid { font-family: var(--body); font-size: clamp(.7rem, 1.6vw, .85rem); font-weight: 800; color: #5a6274; max-width: 86%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 8%; }
+.door.wiggle { animation: wiggle .4s ease; }
+
+footer.foot { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.status::before { content: "●"; margin-right: 6px; color: var(--muted); }
+.status.saved::before { color: var(--good); }
+.status.local::before { color: var(--gold); }
+.status.error::before { color: var(--bad); }
+
+/* Overlays */
+.overlay {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(6,12,24,.72); backdrop-filter: blur(3px);
+  display: grid; justify-items: center; align-items: start;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  overflow-y: auto;
+}
+.sheet {
+  position: relative; width: min(980px, 100%); margin-block: auto;
+  background: var(--paper); color: var(--ink);
+  border-radius: 24px; padding: 24px;
+  box-shadow: 0 30px 80px rgba(0,0,0,.5);
+}
+.sheet h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 3.4vw, 2rem); margin: 0; line-height: 1.15; text-wrap: balance; }
+.eyebrow { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--berry); font-weight: 800; }
+.close-x { position: absolute; top: 12px; right: 12px; border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: #6b7385; padding: 6px 10px; border-radius: 8px; }
+.close-x:hover { background: rgba(0,0,0,.06); }
+
+.task-grid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { .task-grid { grid-template-columns: 1fr; gap: 18px; } }
+
+.big-door-frame { perspective: 900px; width: 100%; max-width: 300px; margin: 0 auto; }
+.big-door {
+  position: relative; aspect-ratio: 1 / 1.12; width: 100%; max-width: 100%;
+  background: #efe6cf; border-radius: 14px; overflow: visible;
+  box-shadow: inset 0 10px 26px rgba(0,0,0,.25);
+}
+.big-door .inside { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(5rem, 16vw, 8.5rem); line-height: 1; }
+.leaf {
+  position: absolute; inset: 0; border-radius: 14px;
+  background: var(--c, var(--pine)); color: var(--gold);
+  display: grid; place-items: center;
+  font-family: var(--display); font-weight: 800; font-size: clamp(4rem, 12vw, 6.5rem);
+  transform-origin: left center; transition: transform 1.1s cubic-bezier(.2,.8,.2,1);
+  box-shadow: 0 8px 0 rgba(0,0,0,.25);
+  backface-visibility: hidden;
+}
+.leaf::after { content: ""; position: absolute; inset: 12px; border-radius: 9px; border: 3px dashed rgba(244,240,230,.35); }
+.leaf .knob { position: absolute; right: 14%; top: 52%; width: 16px; height: 16px; border-radius: 50%; background: rgba(244,240,230,.6); }
+.big-door.opened .leaf { transform: rotateY(-105deg); }
+.big-door.d24 .leaf { color: var(--berry); }
+
+.question { font-size: clamp(1.15rem, 2.6vw, 1.45rem); font-weight: 700; margin: 6px 0 0; max-width: 34ch; }
+.formula { font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 8vw, 4.6rem); line-height: 1.05; margin: 10px 0 0; font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere; }
+.story { font-size: clamp(1.25rem, 3vw, 1.7rem); font-weight: 700; line-height: 1.4; margin: 10px 0 0; }
+.answer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.answer {
+  min-width: 6ch; min-height: 64px; padding: 4px 18px;
+  font-family: var(--display); font-weight: 800; font-size: 2.6rem; line-height: 1.3;
+  background: #fff; border: 3px solid #d6cdb6; border-radius: 14px; color: var(--ink);
+  font-variant-numeric: tabular-nums; text-align: center;
+}
+.answer.empty { color: #b9b19c; }
+.answer.wrong { border-color: var(--bad); animation: shake .45s ease; }
+.answer.right { border-color: var(--good); background: #e9f6ee; }
+.story { line-height: 1.9; }
+.mixed { display: inline-flex; align-items: center; gap: .12em; vertical-align: middle; margin: 0 .12em; }
+.fr { display: inline-flex; flex-direction: column; align-items: center; font-size: .78em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fr > span:first-child { border-bottom: 2px solid currentColor; padding: 0 .18em; }
+.fr > span:last-child { padding: 0 .18em; }
+.dec { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.answer-box { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border: 3px solid #d6cdb6; border-radius: 16px; }
+.answer-box.wrong { border-color: var(--bad); animation: shake .45s ease; }
+.answer-box.right { border-color: var(--good); background: #e9f6ee; }
+.fracwrap { display: flex; align-items: center; gap: 10px; }
+.fracin { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+.fracin .bar { height: 4px; background: var(--ink); border-radius: 2px; }
+.slot { min-width: 72px; height: 54px; padding: 0 8px; border: 2px dashed #cfc3a4; border-radius: 10px; background: var(--paper); color: var(--ink); font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.slot.whole { min-width: 60px; height: 70px; font-size: 2.4rem; }
+.slot.active { border: 3px solid var(--gold); background: #fff4d6; }
+.slot.int { min-width: 140px; height: 66px; font-size: 2.6rem; border-style: solid; }
+.slot.int.empty { color: #b9b19c; }
+.unit { font-weight: 800; font-size: 1.4rem; color: #5a6274; }
+.taskhint { margin: 10px 0 0; color: #5a6274; font-weight: 600; max-width: 46ch; }
+.recap { margin: 6px 0 10px; font-weight: 700; font-size: 1.2rem; line-height: 1.9; }
+.recap.story-small { font-weight: 600; font-size: 1.05rem; color: #4a5263; }
+fieldset.types { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.types legend { font-weight: 800; font-size: .95rem; padding: 0; margin-bottom: 8px; }
+fieldset.types small, .check small { color: #6b7385; font-weight: 600; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
+@media (max-width: 620px) { .checks { grid-template-columns: 1fr; } }
+.formula { font-size: clamp(2.2rem, 6vw, 3.4rem); margin: 8px 0 0; }
+.column {
+  display: inline-grid; grid-template-columns: repeat(var(--w), 1.15em); margin: 12px 0 0;
+  font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.2rem); color: var(--ink);
+  padding: .25em .35em; border-radius: 10px; max-width: 100%;
+  background-color: #ffffff;
+  background-image: linear-gradient(#cfe0f2 1px, transparent 1px), linear-gradient(90deg, #cfe0f2 1px, transparent 1px);
+  background-size: .575em .575em; background-position: .35em .25em;
+  box-shadow: inset 0 0 0 2px #d6cdb6;
+}
+.cc { height: 1.15em; line-height: 1.15em; text-align: center; font-variant-numeric: tabular-nums; }
+.cc.op { color: var(--berry); }
+.cc.res { border-top: 4px solid var(--ink); color: var(--pine); }
+.left-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.task-pic { margin: 0 auto; width: 100%; max-width: 300px; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 2px #d6cdb6, 0 4px 0 rgba(0,0,0,.08); background: #dbe8f5; }
+.task-pic svg { display: block; width: 100%; height: auto; }
+@media (max-width: 760px) { .left-col { grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; } }
+.word-area { display: grid; gap: 8px; margin-top: 14px; }
+.word-pattern { font-family: var(--display); font-weight: 800; font-size: clamp(1.2rem, 3vw, 1.6rem); letter-spacing: .12em; color: var(--berry); overflow-wrap: anywhere; }
+.word-count { color: #6b7385; font-weight: 700; font-size: .9rem; }
+.word-input { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--ink); background: #fff; border: 3px solid #d6cdb6; border-radius: 14px; padding: 8px 14px; width: 100%; max-width: 460px; }
+.word-input.wrong { border-color: var(--bad); animation: shake .45s ease; }
+.word-input.right { border-color: var(--good); background: #e9f6ee; }
+.kb { display: grid; gap: 6px; margin-top: 10px; }
+.kb-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.kb button { min-width: 38px; height: 46px; padding: 0 6px; flex: 1 1 0; max-width: 48px; border: 0; border-radius: 10px; background: #ece3cc; color: var(--ink); font-family: var(--display); font-weight: 800; font-size: 1.15rem; box-shadow: 0 3px 0 #cfc3a4; }
+.kb button.wide { max-width: 80px; flex-grow: 2; background: #e2d8bd; }
+.kb button:active { transform: translateY(2px); box-shadow: 0 1px 0 #cfc3a4; }
+.feedback { font-weight: 800; font-size: 1.15rem; min-height: 1.6em; margin: 10px 0 0; }
+.feedback.bad { color: var(--bad); }
+.feedback.good { color: var(--good); }
+
+.pad { display: grid; grid-template-columns: repeat(3, minmax(0, 76px)); gap: 8px; margin-top: 14px; }
+.pad button {
+  height: 60px; border-radius: 14px; border: 0;
+  background: #ece3cc; color: var(--ink);
+  font-family: var(--display); font-weight: 800; font-size: 1.7rem;
+  box-shadow: 0 4px 0 #cfc3a4;
+}
+.pad button:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfc3a4; }
+.pad button.fn { font-size: 1.1rem; background: #e2d8bd; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.task-actions .btn.gold { box-shadow: 0 4px 0 #b88a2a; }
+.task-actions .btn.ghost { color: #6b7385; }
+
+.reward {
+  margin-top: 6px; padding: 16px 18px; border-radius: 16px;
+  background: #fff4d6; border: 2px solid var(--gold);
+}
+.reward .who-gets { font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 3.4vw, 1.9rem); color: var(--berry); line-height: 1.2; }
+.reward .what { font-size: 1.2rem; font-weight: 700; margin-top: 4px; }
+#confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: 24px; }
+
+/* Settings */
+.settings { width: min(760px, 100%); }
+.form { display: grid; gap: 16px; margin-top: 16px; }
+.form .row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+@media (max-width: 620px) { .form .row { grid-template-columns: 1fr; } }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label, .field .lbl { font-weight: 800; font-size: .95rem; }
+.field small { color: #6b7385; font-weight: 600; }
+.field input[type=text], .field textarea, .field select {
+  font: inherit; color: var(--ink); background: #fff;
+  border: 2px solid #d6cdb6; border-radius: 12px; padding: 10px 12px; width: 100%;
+}
+.field textarea { min-height: 220px; resize: vertical; line-height: 1.45; }
+.field textarea.short { min-height: 110px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; }
+.check input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--pine); }
+.danger { border-top: 1px dashed #d6cdb6; padding-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.btn.red { background: #f3dcdc; color: #8c2632; }
+.btn.red.armed { background: var(--bad); color: #fff; }
+.btn.dark { background: var(--ink); color: var(--snow); }
+.sheet-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--snow); color: var(--ink); padding: 12px 20px; border-radius: 999px; font-weight: 800; z-index: 80;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4); max-width: calc(100% - 32px); text-align: center;
+}
+
+
+/* Door ornaments */
+.door .n { position: relative; z-index: 1; text-shadow: 0 2px 0 rgba(0,0,0,.28); }
+.door.d24 .n { text-shadow: 0 2px 0 rgba(255,255,255,.35); }
+.deco { position: absolute; width: 28%; pointer-events: none; z-index: 0; line-height: 0; }
+.deco svg { width: 100%; height: auto; display: block; overflow: visible; }
+.deco.tl { left: 12%; top: 11%; }
+.deco.tr { right: 12%; top: 11%; }
+.deco.bl { left: 11%; bottom: 9%; }
+.deco.br { right: 11%; bottom: 9%; }
+.deco.sm { width: 17%; }
+.deco.hang-l { left: 16%; top: 0; width: 21%; transform-origin: 50% 0; animation: swing 4.5s ease-in-out infinite; }
+.deco.hang-r { right: 16%; top: 0; width: 21%; transform-origin: 50% 0; animation: swing 5s ease-in-out infinite reverse; }
+.door.arch .deco.tl, .door.arch .deco.tr { top: 24%; }
+.deco.twinkle svg { animation: twinkle 3.2s ease-in-out infinite; transform-origin: 50% 50%; }
+.deco.tr.twinkle svg { animation-delay: -1.4s; }
+.door:not(.open):hover .deco.hang-l, .door:not(.open):hover .deco.hang-r { animation-duration: 1.2s; }
+@keyframes swing { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes twinkle { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .75; } }
+.leaf .deco { z-index: 0; }
+.leaf .n { position: relative; z-index: 1; text-shadow: 0 3px 0 rgba(0,0,0,.28); }
+.cap { position: absolute; left: -1px; right: -1px; top: 0; height: 17%; z-index: 1; pointer-events: none; line-height: 0; }
+.cap svg { width: 100%; height: 100%; display: block; }
+.leaf { overflow: hidden; }
+@keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+@keyframes wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="snowFront" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Adventsphysik</h1>
+      <p class="sub" id="subline">Klasse 10a · Physik · Dezember 2026</p>
+    </div>
+    <button class="btn" id="openSettings" type="button">⚙ Einstellungen</button>
+  </header>
+
+
+  <section class="draw" aria-live="polite">
+    <div>
+      <div class="label">Auslosung</div>
+      <div class="who idle" id="who">Wer ist heute Weihnachtswichtel?</div>
+      <p class="hint" id="drawHint">Das gezogene Kind sucht sich danach ein Türchen aus.</p>
+    </div>
+    <div class="draw-actions">
+      <button class="btn gold big" type="button" id="drawBtn">🎲 Kind ziehen</button>
+      <span class="progress" id="progress"></span>
+    </div>
+  </section>
+
+  <main class="board" id="board" aria-label="Die 24 Türchen"></main>
+
+  <footer class="foot">
+    <span class="status" id="status">Wird geladen …</span>
+    <span id="openedCount"></span>
+  </footer>
+</div>
+
+<!-- Task overlay -->
+<div class="overlay" id="taskOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="taskTitle">
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <button class="close-x" type="button" id="taskClose" aria-label="Schließen">×</button>
+    <div class="task-grid">
+      <div class="left-col">
+      <div class="big-door-frame">
+        <div class="big-door" id="bigDoor">
+          <div class="inside" id="bigInside"></div>
+          <div class="leaf" id="bigLeaf"><span class="n" id="bigNum">7</span><span class="knob"></span></div>
+        </div>
+      </div>
+      <figure class="task-pic" id="taskPic" hidden></figure>
+      </div>
+      <div id="taskSide">
+        <div class="eyebrow" id="taskEyebrow">Türchen 7</div>
+        <h2 id="taskTitle">Mia hat Türchen 7 gewählt</h2>
+
+        <div id="taskPart">
+          <p class="question" id="taskLead">Rechnet alle zusammen. Dann tippt Mia die Lösung ein.</p>
+          <div id="taskText"></div>
+          <div class="word-area">
+            <div class="word-pattern" id="wordPattern" aria-live="polite"></div>
+            <div class="word-count" id="wordCount"></div>
+            <input type="text" id="wordInput" class="word-input" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Lösungswort" aria-label="Lösungswort">
+          </div>
+          <p class="taskhint" id="taskHint"></p>
+          <p class="feedback" id="feedback" aria-live="assertive"></p>
+          <div class="kb" id="kb"></div>
+          <div class="task-actions">
+            <button class="btn gold big" type="button" id="checkBtn">Türchen öffnen</button>
+            <button class="btn ghost" type="button" id="tipBtn">Tipp: Buchstabe zeigen</button>
+            <button class="btn ghost" type="button" id="newTaskBtn">Andere Aufgabe</button>
+          </div>
+        </div>
+
+        <div id="rewardPart" hidden>
+          <p class="feedback good" id="rightMsg">Richtig gerechnet!</p>
+          <p class="recap story-small" id="recapStory" hidden></p>
+          <p class="recap" id="recapSol"></p>
+          <div class="reward">
+            <div class="who-gets" id="rewardWho">Mia bekommt:</div>
+            <div class="what" id="rewardWhat"></div>
+          </div>
+          <div class="task-actions">
+            <button class="btn dark big" type="button" id="doneBtn">Fertig</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings overlay -->
+<div class="overlay" id="settingsOverlay" hidden>
+  <form class="sheet settings" id="settingsForm" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <button class="close-x" type="button" id="settingsClose" aria-label="Schließen">×</button>
+    <div class="eyebrow">Für die Lehrkraft</div>
+    <h2 id="setTitle">Einstellungen</h2>
+    <div class="form">
+      <div class="row">
+        <div class="field">
+          <label for="fClass">Name der Klasse</label>
+          <input type="text" id="fClass" maxlength="40" placeholder="z. B. Klasse 2b">
+        </div>
+        <div class="field">
+          <span class="lbl">Hilfe beim Lösungswort</span>
+          <label class="check" for="fLength"><input type="checkbox" id="fLength"><span>Anzahl der Buchstaben als Striche anzeigen (_ _ _ _)</span></label>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="fNames">Namen der Kinder</label>
+          <textarea id="fNames" spellcheck="false"></textarea>
+          <small>Ein Name pro Zeile.</small>
+        </div>
+        <div class="field">
+          <label for="fRewards">Belohnungen</label>
+          <textarea id="fRewards" class="short"></textarea>
+          <small>Eine Belohnung pro Zeile. Gibt es mehrere, wird der Reihe nach durchgewechselt (Türchen 1 bekommt die erste, Türchen 2 die zweite …). Eine Zeile reicht, wenn es immer dieselbe ist.</small>
+          <label class="check" for="fOnce" style="margin-top:8px">
+            <input type="checkbox" id="fOnce">
+            <span>Jedes Kind kommt erst wieder dran, wenn alle anderen auch dran waren.</span>
+          </label>
+        </div>
+      </div>
+      <div class="danger">
+        <span style="font-weight:600;color:#6b7385">Alle Türchen wieder schließen und die Liste „wer war schon dran“ leeren.</span>
+        <button class="btn red" type="button" id="resetBtn">Kalender zurücksetzen</button>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn" type="button" id="settingsCancel" style="background:#e7e0cd;color:var(--ink)">Abbrechen</button>
+        <button class="btn dark" type="submit">Speichern</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const KEY = "adventsphysik-10a-v1";
+  const DEFAULT_STATE = {
+    version: 1, updated: 0, exampleNames: false,
+    className: "Klasse 10a",
+    names: ["Lisa","Felix","Raphael","Cecilia","Johannes","Adrienn","Victoria","Karl","Ida","Paul","Grete","Stephan-Ioan","Lina","Cassandra","Dominik","Olivia","Mia-Sophie","Malte","Finn","Hannes","Lenny","Anna","Emely","Luisa","Luke","Fabian","Laura","Leonor"],
+    rewards: ["Eine Überraschung aus dem Adventssäckchen"],
+    onceEach: true, showLength: true, usedWords: [],
+    opened: {},   // day -> {name, picture, reward, task, answer, at}
+    turns: []     // names in the order they opened a door
+  };
+  // Pictures behind each door, fixed by day
+  const PICS = ["⭐","🧦","🍪","⛄","🦌","🎅","🕯️","🔔","🧸","🍊","🛷","🦉","❄️","🐧","🍬","🧤","🎶","🌰","☕","🏠","⛸️","🎁","🎄","🌟"];
+  const DOOR_ORDER = [7,15,2,21,11,4,18,9,24,13,1,16,6,22,10,19,3,14,23,8,17,5,12,20];
+
+  const $ = (id) => document.getElementById(id);
+  let state = clone(DEFAULT_STATE);
+  let current = null;      // name currently drawn
+  let rolling = false;
+  let task = null;         // {day, kind, text, answer, formula}
+  let typed = "";
+  let solvedDay = null;
+  let lastFocus = null;
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function normalize(s) {
+    const d = clone(DEFAULT_STATE);
+    if (!s || typeof s !== "object") return d;
+    const out = Object.assign(d, s);
+    if (!Array.isArray(out.names)) out.names = [];
+    if (!Array.isArray(out.rewards) || !out.rewards.length) out.rewards = clone(DEFAULT_STATE.rewards);
+    if (!out.opened || typeof out.opened !== "object") out.opened = {};
+    if (!Array.isArray(out.turns)) out.turns = [];
+    if (!Array.isArray(out.usedWords)) out.usedWords = [];
+    out.showLength = out.showLength !== false;
+    delete out.level;
+    return out;
+  }
+
+  /* ---------- Saving ---------- */
+  const artP = (window.claude && typeof window.claude.use === "function")
+    ? window.claude.use("artifact").catch(() => null) : Promise.resolve(null);
+  let canPublish = true;
+  let saveChain = Promise.resolve();
+
+  function setStatus(kind, text) {
+    const el = $("status");
+    el.className = "status " + kind;
+    el.textContent = text;
+  }
+  function saveLocal() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+  }
+  function save() {
+    state.updated = Date.now();
+    const okLocal = saveLocal();
+    const snapshot = JSON.stringify(state);
+    saveChain = saveChain.then(async () => {
+      const art = await artP;
+      if (!art || !canPublish) {
+        setStatus(okLocal ? "local" : "error", okLocal ? "Gespeichert in diesem Browser" : "Speichern ist hier nicht möglich");
+        return;
+      }
+      setStatus("", "Wird gespeichert …");
+      try {
+        await art.publish({ "state.json": { content: snapshot, contentType: "application/json" } });
+        setStatus("saved", "Gespeichert");
+      } catch (e) {
+        const c = e && e.code;
+        if (c === "conflict") { setStatus("", "Neuere Version wird geladen …"); return; }
+        if (["not_writer","not_granted","capability_disabled","capability_removed","not_declared","consent_required","read_only_path"].includes(c)) {
+          canPublish = false;
+          setStatus(okLocal ? "local" : "error", okLocal ? "Gespeichert in diesem Browser" : "Speichern ist hier nicht möglich");
+        } else if (c === "rate_limited") {
+          setStatus("error", "Kurz warten, dann wird beim nächsten Türchen mitgespeichert");
+        } else {
+          setStatus("error", okLocal ? "Online-Speichern fehlgeschlagen, im Browser gesichert" : "Speichern fehlgeschlagen");
+        }
+      }
+    });
+  }
+  async function load() {
+    let remote = null, local = null;
+    try {
+      const r = await fetch("state.json", { cache: "no-store" });
+      if (r.ok) remote = await r.json();
+    } catch (e) {}
+    try { const raw = localStorage.getItem(KEY); if (raw) local = JSON.parse(raw); } catch (e) {}
+    const pick = (local && (!remote || (local.updated || 0) > (remote.updated || 0))) ? local : remote;
+    state = normalize(pick || DEFAULT_STATE);
+    render();
+    const art = await artP;
+    if (pick === local && local && remote) setStatus("local", "Gespeichert in diesem Browser");
+    else setStatus(art ? "saved" : "local", art ? "Gespeichert" : "Gespeichert in diesem Browser");
+  }
+
+
+  /* ---------- Door ornaments ---------- */
+  const SVG = {
+    star: '<svg viewBox="0 0 40 40"><path d="M20 3l4.9 10.6 11.6 1.3-8.6 7.9 2.4 11.4L20 28.4 9.7 34.2l2.4-11.4L3.5 14.9l11.6-1.3z" fill="#f6d77e" stroke="#b98222" stroke-width="1.6" stroke-linejoin="round"/><path d="M20 9l2.6 5.8" stroke="#fff6d6" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    candle: '<svg viewBox="0 0 40 44"><path d="M20 2c3.2 4.2 4.3 6.4 4.3 9a4.3 4.3 0 0 1-8.6 0c0-2.6 1.1-4.8 4.3-9z" fill="#f6a723"/><path d="M20 6.5c1.5 2 2.1 3.2 2.1 4.5a2.1 2.1 0 0 1-4.2 0c0-1.3.6-2.5 2.1-4.5z" fill="#fff3b0"/><path d="M20 13v3.5" stroke="#3a2a1a" stroke-width="1.4"/><rect x="14.5" y="16" width="11" height="21" rx="2" fill="#f4f0e6"/><rect x="15.5" y="17" width="3" height="19" rx="1.5" fill="#ffffff" opacity=".8"/><path d="M14.5 19.5c1.8 2.4 3.6-.6 5.2 1.4s3.8.6 5.8-1.6" fill="none" stroke="#ded5c2" stroke-width="1.6"/><path d="M7 41c4.5-3.6 8-3.6 13-1.2 5-2.4 8.5-2.4 13 1.2z" fill="#2f7a4f"/><circle cx="17.5" cy="38.6" r="2.1" fill="#d23b4a"/><circle cx="22.3" cy="38.9" r="2.1" fill="#d23b4a"/></svg>',
+    candy: '<svg viewBox="0 0 40 44"><path d="M15 41V15a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/><path d="M15 41V15a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="#d23b4a" stroke-width="6.5" stroke-dasharray="3.6 4.2"/><path d="M13.2 39V15.5" stroke="#ffffff" stroke-width="1.2" opacity=".5"/></svg>',
+    holly: '<svg viewBox="0 0 44 32"><path d="M21 17C17 9 9 6 2 8c3 2 2 5 5 6-2 2 0 5 3 5 0 3 4 3 5 1 2 2 5 0 6-3z" fill="#2f7a4f" stroke="#1d5537" stroke-width="1"/><path d="M23 17c4-8 12-11 19-9-3 2-2 5-5 6 2 2 0 5-3 5 0 3-4 3-5 1-2 2-5 0-6-3z" fill="#3a8b5c" stroke="#1d5537" stroke-width="1"/><circle cx="19" cy="21" r="3.6" fill="#d23b4a"/><circle cx="25" cy="21.5" r="3.6" fill="#c22f40"/><circle cx="22" cy="26" r="3.6" fill="#e0505d"/><circle cx="18" cy="19.8" r="1" fill="#fff" opacity=".7"/></svg>',
+    flake: '<svg viewBox="0 0 40 40"><g stroke="#f4f0e6" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M20 4v32M6.1 12l27.8 16M6.1 28l27.8-16"/><path d="M15.5 6.5L20 10l4.5-3.5M15.5 33.5L20 30l4.5 3.5M5 17.3l5.4.8L8.6 23M35 17.3l-5.4.8 1.8 4.9M5 22.7"/></g></svg>',
+    bauble: (c, hi) => '<svg viewBox="0 0 40 64"><path d="M20 0v24" stroke="#d8c89a" stroke-width="1.4"/><rect x="15.5" y="22" width="9" height="6" rx="1.5" fill="#c9a24a"/><circle cx="20" cy="43" r="15" fill="' + c + '"/><path d="M5.6 40c9 4 19.8 4 28.8 0" fill="none" stroke="' + hi + '" stroke-width="2.4" opacity=".9"/><path d="M6.2 47c9 3.6 18.6 3.6 27.6 0" fill="none" stroke="' + hi + '" stroke-width="1.4" stroke-dasharray="2 3" opacity=".9"/><ellipse cx="14" cy="36" rx="3.6" ry="5.2" fill="#ffffff" opacity=".45" transform="rotate(30 14 36)"/></svg>'
+  };
+  const DECO_SETS = [
+    [["bauble", "hang-l"], ["candy", "br"]],
+    [["star", "tr", "twinkle"], ["candle", "bl"]],
+    [["candy", "bl"], ["star", "tl", "twinkle sm"], ["star", "tr", "twinkle"]],
+    [["bauble", "hang-r"], ["holly", "bl"]],
+    [["candle", "br"], ["flake", "tl", "sm"]],
+    [["bauble", "hang-l"], ["star", "br", "twinkle"], ["holly", "tr", "sm"]],
+    [["holly", "tl"], ["candy", "br"]]
+  ];
+  function decoNodes(day, colorIdx) {
+    const set = day === 24
+      ? [["star", "tl", "twinkle"], ["star", "tr", "twinkle sm"], ["candle", "bl"], ["candle", "br"]]
+      : DECO_SETS[(day * 5) % DECO_SETS.length];
+    // bauble colour chosen to stand out on the door colour (pine, berry, spruce)
+    const baubles = [["#d23b4a", "#f6d77e"], ["#e8b64a", "#fff1c4"], ["#d23b4a", "#f6d77e"]];
+    return set.map(([type, pos, extra]) => {
+      const s = document.createElement("span");
+      s.className = "deco " + pos + (extra ? " " + extra : "");
+      s.setAttribute("aria-hidden", "true");
+      s.innerHTML = type === "bauble" ? SVG.bauble(...baubles[colorIdx % 3]) : SVG[type];
+      return s;
+    });
+  }
+
+  const CAP_SVG = '<svg viewBox="0 0 100 26" preserveAspectRatio="none"><path d="M0 0H100V10Q97 16 92 11Q89 22 84 12Q79 9 75 14Q71 25 66 14Q60 9 55 13Q51 18 46 12Q40 8 35 14Q32 23 27 13Q22 9 17 14Q12 19 8 11Q4 15 0 11Z" transform="translate(0 2.5)" fill="#a9bdd6" opacity=".55"/><path d="M0 0H100V10Q97 16 92 11Q89 22 84 12Q79 9 75 14Q71 25 66 14Q60 9 55 13Q51 18 46 12Q40 8 35 14Q32 23 27 13Q22 9 17 14Q12 19 8 11Q4 15 0 11Z" fill="#fbfdff"/><path d="M6 4Q20 1 34 5M58 4Q72 1 90 4" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".9"/></svg>';
+  function capNode() { const c = document.createElement("span"); c.className = "cap"; c.setAttribute("aria-hidden", "true"); c.innerHTML = CAP_SVG; return c; }
+  /* ---------- Board ---------- */
+  function rewardFor(day) {
+    const list = state.rewards.filter(Boolean);
+    if (!list.length) return "Eine kleine Überraschung";
+    return list[(day - 1) % list.length];
+  }
+  function render() {
+    $("subline").textContent = (state.className || "Klasse 10a") + " · Physik · Dezember " + new Date().getFullYear();
+    const board = $("board");
+    board.textContent = "";
+    DOOR_ORDER.forEach((day, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.day = day;
+      const o = state.opened[day];
+      const cls = ["door", "c" + ((i % 3) + 1)];
+      if ([2, 9, 13, 20].includes(day)) cls.push("arch");
+      if (day === 24) cls.push("d24");
+      if (o) cls.push("open");
+      b.className = cls.join(" ");
+      if (o) {
+        const n = document.createElement("span"); n.className = "num"; n.textContent = day;
+        const p = document.createElement("span"); p.className = "pic"; p.textContent = PICS[day - 1];
+        const k = document.createElement("span"); k.className = "kid"; k.textContent = o.name || "";
+        b.append(n, p, k);
+        b.setAttribute("aria-label", "Türchen " + day + ", geöffnet von " + (o.name || "jemandem"));
+      } else {
+        const num = document.createElement("span"); num.className = "n"; num.textContent = day;
+        const knob = document.createElement("span"); knob.className = "knob";
+        b.append(...decoNodes(day, i), capNode(), num, knob);
+        b.setAttribute("aria-label", "Türchen " + day);
+      }
+      board.append(b);
+    });
+    const openedN = Object.keys(state.opened).length;
+    $("openedCount").textContent = openedN + " von 24 Türchen geöffnet";
+    renderProgress();
+  }
+  function counts() {
+    const c = new Map(state.names.map(n => [n, 0]));
+    state.turns.forEach(n => { if (c.has(n)) c.set(n, c.get(n) + 1); });
+    return c;
+  }
+  function pool() {
+    if (!state.onceEach) return state.names.slice();
+    const c = counts();
+    const min = Math.min(...c.values());
+    return state.names.filter(n => c.get(n) === min);
+  }
+  function renderProgress() {
+    const N = state.names.length;
+    if (!N) { $("progress").textContent = "Noch keine Namen eingetragen"; return; }
+    if (!state.onceEach) { $("progress").textContent = N + " Kinder im Lostopf"; return; }
+    const p = pool().length;
+    $("progress").textContent = p === N ? "Alle " + N + " Kinder sind im Lostopf" : "Noch " + p + " von " + N + " Kindern im Lostopf";
+  }
+
+  $("board").addEventListener("click", (e) => {
+    const b = e.target.closest(".door");
+    if (!b) return;
+    const day = +b.dataset.day;
+    const o = state.opened[day];
+    if (o) { showOpened(day); return; }
+    if (!current) {
+      b.classList.remove("wiggle"); void b.offsetWidth; b.classList.add("wiggle");
+      toast("Zuerst ein Kind ziehen, dann darf es ein Türchen aussuchen.");
+      return;
+    }
+    openTask(day);
+  });
+
+  /* ---------- Draw ---------- */
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function draw() {
+    if (rolling) return;
+    if (!state.names.length) { toast("Bitte zuerst Namen in den Einstellungen eintragen."); openSettings(); return; }
+    if (Object.keys(state.opened).length >= 24) { toast("Alle 24 Türchen sind schon offen. Frohe Weihnachten!"); return; }
+    const p = pool();
+    const pick = p[Math.floor(Math.random() * p.length)];
+    const who = $("who");
+    who.className = "who rolling";
+    $("drawBtn").disabled = true;
+    rolling = true;
+    const finish = () => {
+      rolling = false;
+      current = pick;
+      who.className = "who chosen";
+      who.textContent = pick;
+      $("drawHint").textContent = pick + " darf jetzt ein Türchen aussuchen.";
+      $("drawBtn").disabled = false;
+      $("drawBtn").textContent = "🎲 Neu ziehen";
+    };
+    if (reduce || state.names.length < 2) { finish(); return; }
+    let delay = 45, t = 0;
+    const spin = () => {
+      who.textContent = state.names[Math.floor(Math.random() * state.names.length)];
+      t += delay;
+      delay *= 1.12;
+      if (t < 2200) setTimeout(spin, delay); else finish();
+    };
+    spin();
+  }
+  $("drawBtn").addEventListener("click", draw);
+
+  /* ---------- Helpers ---------- */
+  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  /* ---------- Pictures ---------- */
+  function starPath(cx, cy, r) {
+    let d = "";
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.48 : r, an = -Math.PI / 2 + i * Math.PI / 5;
+      d += (i ? "L" : "M") + (cx + Math.cos(an) * rad).toFixed(1) + " " + (cy + Math.sin(an) * rad).toFixed(1);
+    }
+    return d + "Z";
+  }
+  const C = {
+    wichtel: (hat = "#d23b4a", coat = "#2f7a4f") =>
+      `<ellipse cx="-11" cy="-2" rx="9" ry="4.5" fill="#4a3324"/><ellipse cx="11" cy="-2" rx="9" ry="4.5" fill="#4a3324"/>` +
+      `<path d="M-24 -3 L-17 -42 L17 -42 L24 -3 Z" fill="${coat}"/><rect x="-23" y="-16" width="46" height="5" fill="#3a2a1a" opacity=".5"/><rect x="-4" y="-17" width="8" height="7" rx="1.5" fill="#e8b64a"/>` +
+      `<path d="M-21 -44 Q-24 -14 0 -9 Q24 -14 21 -44 Z" fill="#f4f0e6"/><circle cx="0" cy="-44" r="8.5" fill="#f2a98a"/><circle cx="-3" cy="-47" r="2.4" fill="#fff" opacity=".6"/>` +
+      `<path d="M-27 -47 Q0 -39 27 -47 L8 -106 Q4 -116 16 -122 Q-4 -122 -7 -106 Z" fill="${hat}"/>` +
+      `<path d="M-27 -47 Q0 -39 27 -47" stroke="#f4f0e6" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="17" cy="-122" r="6.5" fill="#f4f0e6"/>`,
+    rentier: () =>
+      `<rect x="-24" y="-28" width="7" height="28" rx="3" fill="#7a5233"/><rect x="-12" y="-28" width="7" height="28" rx="3" fill="#7a5233"/><rect x="10" y="-28" width="7" height="28" rx="3" fill="#7a5233"/><rect x="21" y="-28" width="7" height="28" rx="3" fill="#7a5233"/>` +
+      `<ellipse cx="-31" cy="-46" rx="7" ry="4.5" fill="#f4f0e6"/><ellipse cx="0" cy="-38" rx="33" ry="17" fill="#a06d45"/><ellipse cx="2" cy="-31" rx="21" ry="7" fill="#d9b48a"/>` +
+      `<path d="M16 -46 L30 -76 L44 -70 L32 -40 Z" fill="#a06d45"/>` +
+      `<path d="M36 -86 C35 -98 29 -102 25 -113 M31 -100 L20 -102 M45 -86 C47 -98 53 -102 57 -113 M51 -100 L62 -103" stroke="#6b4a2b" stroke-width="4.5" fill="none" stroke-linecap="round"/>` +
+      `<ellipse cx="29" cy="-84" rx="8" ry="3.6" fill="#8a5a36" transform="rotate(-25 29 -84)"/><ellipse cx="41" cy="-77" rx="14" ry="11" fill="#a06d45"/><ellipse cx="53" cy="-72" rx="8" ry="6.5" fill="#b98258"/>` +
+      `<circle cx="60" cy="-73" r="5.5" fill="#e0333f"/><circle cx="58.5" cy="-75" r="1.6" fill="#fff" opacity=".8"/><circle cx="43" cy="-81" r="2.4" fill="#1d2433"/>` +
+      `<path d="M22 -52 Q31 -46 38 -56" stroke="#d23b4a" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="30" cy="-46" r="4" fill="#e8b64a"/>`,
+    schneemann: () =>
+      `<circle cx="0" cy="-26" r="26" fill="#ffffff" stroke="#c9d6e6" stroke-width="2"/><circle cx="0" cy="-66" r="19" fill="#ffffff" stroke="#c9d6e6" stroke-width="2"/>` +
+      `<path d="M-17 -68 L-40 -86 M-31 -79 L-37 -72 M17 -68 L40 -86 M31 -79 L37 -92" stroke="#6b4a2b" stroke-width="3" stroke-linecap="round"/>` +
+      `<circle cx="0" cy="-99" r="14" fill="#ffffff" stroke="#c9d6e6" stroke-width="2"/>` +
+      `<path d="M-15 -86 Q0 -80 15 -86 L15 -80 Q0 -74 -15 -80 Z" fill="#d23b4a"/><rect x="6" y="-82" width="7" height="20" rx="2" fill="#d23b4a"/>` +
+      `<rect x="-12" y="-129" width="24" height="18" rx="2" fill="#1d2433"/><rect x="-18" y="-113" width="36" height="5" rx="2" fill="#1d2433"/><rect x="-12" y="-118" width="24" height="4" fill="#d23b4a"/>` +
+      `<circle cx="-5" cy="-102" r="2.2" fill="#1d2433"/><circle cx="5" cy="-102" r="2.2" fill="#1d2433"/><path d="M0 -97 L17 -94 L0 -92 Z" fill="#f08a24"/>` +
+      `<path d="M-6 -91 Q0 -88 6 -91" stroke="#1d2433" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
+      `<circle cx="0" cy="-68" r="2.6" fill="#1d2433"/><circle cx="0" cy="-58" r="2.6" fill="#1d2433"/><circle cx="0" cy="-36" r="2.8" fill="#1d2433"/><circle cx="0" cy="-22" r="2.8" fill="#1d2433"/>`,
+    kekse: () =>
+      `<ellipse cx="0" cy="-8" rx="46" ry="10" fill="#e8eef6" stroke="#b9c6d8" stroke-width="2"/>` +
+      `<g><circle cx="0" cy="-52" r="9" fill="#b9733a"/><path d="M-7 -44 L-17 -36 L-14 -32 L-6 -38 L-11 -16 L-5 -14 L0 -26 L5 -14 L11 -16 L6 -38 L14 -32 L17 -36 L7 -44 Z" fill="#b9733a"/>` +
+      `<circle cx="-3" cy="-54" r="1.5" fill="#fff"/><circle cx="3" cy="-54" r="1.5" fill="#fff"/><path d="M-3 -49 Q0 -47 3 -49" stroke="#fff" stroke-width="1.4" fill="none"/><circle cx="0" cy="-38" r="1.8" fill="#d23b4a"/><circle cx="0" cy="-31" r="1.8" fill="#2f7a4f"/></g>` +
+      `<path d="${starPath(-26, -20, 15)}" fill="#e3a857" stroke="#b97a35" stroke-width="2" stroke-linejoin="round"/><path d="${starPath(-26, -20, 7)}" fill="#fff7e0"/>` +
+      `<circle cx="26" cy="-19" r="13" fill="#c98a4b"/><circle cx="26" cy="-19" r="9" fill="#f7dbe2"/><circle cx="23" cy="-22" r="1.4" fill="#d23b4a"/><circle cx="29" cy="-18" r="1.4" fill="#2f7a4f"/><circle cx="25" cy="-15" r="1.4" fill="#2e4d7c"/>`,
+    geschenke: () => {
+      const box = (x, y, w, h, c, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${c}"/><rect x="${x + w / 2 - 3}" y="${y}" width="6" height="${h}" fill="${r}"/><rect x="${x}" y="${y + 6}" width="${w}" height="5" fill="${r}" opacity=".9"/>` +
+        `<ellipse cx="${x + w / 2 - 7}" cy="${y - 3}" rx="8" ry="5" fill="none" stroke="${r}" stroke-width="3.5" transform="rotate(-20 ${x + w / 2 - 7} ${y - 3})"/><ellipse cx="${x + w / 2 + 7}" cy="${y - 3}" rx="8" ry="5" fill="none" stroke="${r}" stroke-width="3.5" transform="rotate(20 ${x + w / 2 + 7} ${y - 3})"/>`;
+      return box(-44, -42, 46, 42, "#d23b4a", "#e8b64a") + box(8, -34, 36, 34, "#2e4d7c", "#f4f0e6") + box(-28, -76, 34, 30, "#2f7a4f", "#d23b4a");
+    },
+    moehren: () => {
+      const carrot = (x, rot) => `<g transform="translate(${x} 0) rotate(${rot})"><path d="M-6 -40 Q0 -44 6 -40 L1 0 Q0 2 -1 0 Z" fill="#f08a24"/><path d="M-4 -30 L1 -29 M-3 -18 L2 -17" stroke="#c96a12" stroke-width="1.5"/><path d="M0 -41 L-7 -54 M0 -41 L0 -56 M0 -41 L7 -54" stroke="#3a8b5c" stroke-width="3.5" stroke-linecap="round"/></g>`;
+      return carrot(-12, -14) + carrot(0, 0) + carrot(12, 14);
+    },
+    tanne: () =>
+      `<rect x="-5" y="-14" width="10" height="14" fill="#6b4a2b"/><path d="M-34 -12 L0 -52 L34 -12 Z" fill="#235b4b"/><path d="M-28 -38 L0 -74 L28 -38 Z" fill="#2f7a4f"/><path d="M-20 -62 L0 -92 L20 -62 Z" fill="#3a8b5c"/>` +
+      `<path d="M-30 -14 Q0 -6 30 -14 M-24 -40 Q0 -32 24 -40" stroke="#ffffff" stroke-width="3" fill="none" opacity=".8"/><path d="${starPath(0, -94, 8)}" fill="#e8b64a"/>`,
+    schlitten: () =>
+      `<path d="M-50 -2 H40 Q54 -2 54 -16" stroke="#6b4a2b" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M-34 -3 V-16 M24 -3 V-16" stroke="#6b4a2b" stroke-width="4"/>` +
+      `<path d="M-46 -15 H38 Q46 -15 46 -25 V-38 H-38 Q-46 -38 -46 -28 Z" fill="#d23b4a"/><path d="M-46 -22 H46" stroke="#e8b64a" stroke-width="3"/><path d="M-38 -38 Q-46 -38 -46 -46" stroke="#d23b4a" stroke-width="6" fill="none" stroke-linecap="round"/>` +
+      `<circle cx="-30" cy="-28" r="3" fill="#e8b64a"/><circle cx="30" cy="-28" r="3" fill="#e8b64a"/>`,
+    zuckerstangen: () => {
+      const cane = (x, rot) => `<g transform="translate(${x} 0) rotate(${rot})"><path d="M-6 0 V-46 a9 9 0 0 1 18 0 v5" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/><path d="M-6 0 V-46 a9 9 0 0 1 18 0 v5" fill="none" stroke="#d23b4a" stroke-width="7" stroke-dasharray="4 4.5"/></g>`;
+      return cane(-16, -12) + cane(16, 12) + cane(0, 0) + `<path d="M-10 -16 Q0 -10 10 -16" stroke="#2f7a4f" stroke-width="5" fill="none"/><ellipse cx="-6" cy="-18" rx="6" ry="4" fill="#2f7a4f"/><ellipse cx="6" cy="-18" rx="6" ry="4" fill="#2f7a4f"/>`;
+    },
+    schneebaelle: () => [[-21, -10], [0, -10], [21, -10], [-10.5, -28], [10.5, -28], [0, -46]]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10.5" fill="#ffffff" stroke="#c9d6e6" stroke-width="2"/><circle cx="${x - 3}" cy="${y - 3}" r="2.5" fill="#eef3fa"/>`).join(""),
+    magnet: () =>
+      `<path d="M-28 -20 V-62 A28 28 0 0 1 28 -62 V-20" fill="none" stroke="#9aa5b8" stroke-width="20"/><path d="M-34 -64 A34 34 0 0 1 -14 -92" fill="none" stroke="#c9d1de" stroke-width="4" stroke-linecap="round"/>` +
+      `<rect x="-38" y="-22" width="20" height="22" fill="#d23b4a"/><rect x="18" y="-22" width="20" height="22" fill="#2f7a4f"/>` +
+      `<text x="-28" y="-6" text-anchor="middle" font-family="Grandstander, sans-serif" font-weight="800" font-size="14" fill="#ffffff">N</text><text x="28" y="-6" text-anchor="middle" font-family="Grandstander, sans-serif" font-weight="800" font-size="14" fill="#ffffff">S</text>` +
+      `<path d="M-14 -96 l-5 -8 M0 -100 v-10 M14 -96 l5 -8" stroke="#e8b64a" stroke-width="3" stroke-linecap="round"/>`,
+    spule: () => {
+      let s = `<rect x="-44" y="-50" width="10" height="40" rx="2" fill="#8c96a8"/><rect x="34" y="-50" width="10" height="40" rx="2" fill="#8c96a8"/><rect x="-36" y="-46" width="72" height="32" rx="6" fill="#c46a2b"/>`;
+      for (let i = 0; i < 9; i++) { const x = -31 + i * 7.75; s += `<path d="M${x} -46 Q${x + 4} -30 ${x} -14" stroke="#8a4316" stroke-width="2" fill="none"/>`; }
+      return s + `<path d="M-30 -14 Q-34 -4 -46 -2 M30 -14 Q34 -4 46 -2" stroke="#2e4d7c" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="-36" y="-46" width="72" height="8" rx="4" fill="#ffffff" opacity=".18"/>`;
+    },
+    lampe: () =>
+      `<circle cx="0" cy="-58" r="34" fill="#ffe680" opacity=".35"/><circle cx="0" cy="-58" r="22" fill="#fff3b0" stroke="#e8b64a" stroke-width="2"/>` +
+      `<path d="M-6 -50 L-3 -64 L0 -54 L3 -64 L6 -50" stroke="#c96a12" stroke-width="2" fill="none" stroke-linejoin="round"/>` +
+      `<rect x="-11" y="-38" width="22" height="8" fill="#9aa5b8"/><rect x="-10" y="-30" width="20" height="6" fill="#7d8799"/><rect x="-7" y="-24" width="14" height="6" rx="2" fill="#5c6577"/>` +
+      `<path d="M-4 -18 Q-20 -6 -40 -4 M4 -18 Q20 -6 40 -4" stroke="#2e4d7c" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    kompass: () =>
+      `<circle cx="0" cy="-36" r="32" fill="#c9a24a"/><circle cx="0" cy="-36" r="26" fill="#f4f0e6"/>` +
+      `<path d="M0 -60 V-56 M0 -16 V-12 M-24 -36 H-20 M20 -36 H24" stroke="#5c6577" stroke-width="2"/>` +
+      `<text x="0" y="-48" text-anchor="middle" font-family="Grandstander, sans-serif" font-weight="800" font-size="9" fill="#5c6577">N</text>` +
+      `<g transform="rotate(-18 0 -36)"><path d="M0 -58 L6 -36 L-6 -36 Z" fill="#d23b4a"/><path d="M0 -14 L6 -36 L-6 -36 Z" fill="#9aa5b8"/></g><circle cx="0" cy="-36" r="3" fill="#1d2433"/>`,
+    sonne: () =>
+      `<g stroke="#f2b632" stroke-width="4" stroke-linecap="round"><path d="M0 -62 V-74 M0 -18 V-6 M-22 -40 H-34 M22 -40 H34 M-16 -56 L-24 -64 M16 -56 L24 -64 M-16 -24 L-24 -16 M16 -24 L24 -16"/></g><circle cx="0" cy="-40" r="16" fill="#f6c945"/><circle cx="-5" cy="-43" r="1.8" fill="#1d2433"/><circle cx="5" cy="-43" r="1.8" fill="#1d2433"/><path d="M-6 -35 Q0 -30 6 -35" stroke="#1d2433" stroke-width="1.8" fill="none" stroke-linecap="round"/>`
+  };
+  function scene(items) {
+    const night = items[0] === "night";
+    if (night) items = items.slice(1);
+    let s = '<svg viewBox="0 0 320 170" aria-hidden="true">' +
+      (night ? '<rect width="320" height="170" fill="#13284a"/><path d="M-10 70 C40 20 90 90 150 40 S250 20 330 60 L330 90 C250 50 200 110 150 75 S40 60 -10 100 Z" fill="#4fd18b" opacity=".5"/><path d="M-10 40 C60 0 110 60 170 20 S270 0 330 30 L330 45 C260 20 210 70 165 40 S50 30 -10 60 Z" fill="#8ee6c4" opacity=".35"/><path d="M60 30 C100 10 140 40 190 15" stroke="#c78bd8" stroke-width="5" fill="none" opacity=".35"/>' : '<rect width="320" height="170" fill="#dbe8f5"/>') +
+      '<g fill="#ffffff"><circle cx="24" cy="22" r="2.5"/><circle cx="70" cy="48" r="2"/><circle cx="118" cy="16" r="2.5"/><circle cx="176" cy="38" r="2"/><circle cx="228" cy="14" r="2.5"/><circle cx="292" cy="40" r="2"/><circle cx="262" cy="70" r="1.8"/><circle cx="40" cy="84" r="1.8"/></g>' +
+      '<path d="M0 146 Q80 132 160 144 T320 140 V170 H0 Z" fill="#ffffff"/>';
+    items.forEach(([k, x, sc, y, ...args]) => {
+      s += `<g transform="translate(${x} ${y || 160}) scale(${(sc || 1) * 1.22})">${C[k](...args)}</g>`;
+    });
+    return s + "</svg>";
+  }
+
+
+  /* ---------- Physics stories ---------- */
+  const WICHTEL = ["Fridolin", "Krümel", "Wanda", "Pünktchen", "Flocke", "Zeno", "Pepe", "Bommel", "Lametta", "Tannenzapf"];
+  const RENTIER = ["Rudi", "Blitz", "Komet", "Trixi", "Donner", "Cupido", "Tänzer"];
+  function names() { const w = pickOne(WICHTEL); return { w, w2: pickOne(WICHTEL.filter(x => x !== w)), r: pickOne(RENTIER) }; }
+  const WORDS = [
+    { word: "Feldlinien", alt: ["Feldlinie", "Magnetfeldlinien"], stories: [
+      { pic: [["magnet", 120, 1.1], ["wichtel", 235, .9]], make: n => `Wichtel ${n.w} streut Eisenfeilspäne auf eine Glasplatte über dem Hufeisenmagneten vom Weihnachtsschlitten. Die Späne ordnen sich zu Linien, die von Pol zu Pol laufen. Wie nennt man diese gedachten Linien, mit denen man ein Magnetfeld darstellt?` },
+      { pic: [["magnet", 110, 1.05], ["rentier", 225, .9]], make: n => `Rentier ${n.r} zeichnet für die Wichtelschule das Magnetfeld eines Magneten: Linien, die außen vom Nordpol zum Südpol laufen. Wo sie dicht beieinander liegen, ist das Feld besonders stark. Wie heißen diese Linien?` }
+    ] },
+    { word: "Richtung", alt: ["Richtungen", "Stromrichtung"], stories: [
+      { pic: [["schneemann", 100, .9], ["spule", 220, 1.1]], make: () => `Schneemann Frosti steckt einen Magneten in eine Spule, und das Messgerät schlägt nach rechts aus. Dann zieht er den Magneten wieder heraus, und der Zeiger schlägt nach links aus. Was hat sich beim Induktionsstrom geändert? Seine …` },
+      { pic: [["magnet", 115, 1.05], ["wichtel", 235, .9, 160, "#2e4d7c"]], make: () => `Die Wichtel polen die Batterie an ihrer Leiterschaukel um. Plötzlich schwingt die Schaukel zur anderen Seite! Was hat sich durch das Umpolen beim Strom und bei der Kraft geändert? Die …` },
+      { pic: [["kompass", 115, 1.1], ["rentier", 225, .9]], make: n => `Rentier ${n.r} hat sich im Schneesturm verflogen. Zum Glück ist ein Kompass dabei. Die Kompassnadel ist ein kleiner Magnet und zeigt die … des Erdmagnetfelds an.` }
+    ] },
+    { word: "Feldänderung", alt: ["Magnetfeldänderung", "Änderung"], stories: [
+      { pic: [["schneemann", 100, .9], ["spule", 205, 1], ["lampe", 280, .8]], make: () => `Schneemann Frosti hält einen Magneten ganz still in eine Spule. Nichts passiert, das Lämpchen bleibt dunkel. Erst als er den Magneten hin und her bewegt, flackert es. Was ist für eine Induktion unbedingt nötig? Eine magnetische …` },
+      { pic: [["wichtel", 80, .9], ["spule", 175, 1], ["wichtel", 265, .9, 160, "#e8b64a"]], make: n => `Wichtel ${n.w} legt einen Magneten neben eine Spule und wartet und wartet. Kein Strom! Wichtel ${n.w2} schaltet dagegen einen Elektromagneten neben der Spule ein und aus, und jedes Mal zuckt der Zeiger. Was entsteht beim Ein- und Ausschalten, aber nicht beim ruhenden Magneten? Eine …` }
+    ] },
+    { word: "Magnetfeld", alt: ["Magnetfelder", "Erdmagnetfeld"], stories: [
+      { pic: [["kompass", 105, 1.05], ["tanne", 215, 1]], make: n => `Rentier ${n.r} legt einen Kompass unter das Kabel der Lichterkette. Sobald die Lichterkette eingeschaltet wird, dreht sich die Kompassnadel. Was entsteht um jeden Leiter, durch den Strom fließt? Ein …` },
+      { pic: [["kompass", 110, 1.05], ["schlitten", 230, .95]], make: () => `Der Weihnachtsmann wundert sich: Die Nadel seines Kompasses zeigt immer nach Norden, egal wo er mit dem Schlitten landet. Das liegt daran, dass die Erde ein eigenes … hat.` }
+    ] },
+    { word: "Nordlicht", alt: ["Polarlicht", "Nordlichter", "Polarlichter", "Aurora"], stories: [
+      { pic: ["night", ["rentier", 120, 1], ["rentier", 235, .75, 156]], make: () => `Über dem Nordpol sehen die Rentiere grüne Lichtschleier am Himmel tanzen. Geladene Teilchen von der Sonne werden vom Erdmagnetfeld zu den Polen gelenkt und bringen dort die Luft zum Leuchten. Wie heißt diese Himmelserscheinung im hohen Norden?` },
+      { pic: ["night", ["tanne", 90, 1], ["wichtel", 210, .95]], make: n => `Wichtel ${n.w} kann nachts nicht schlafen und schaut aus dem Fenster der Werkstatt: Der ganze Himmel leuchtet grün! Teilchen des Sonnenwinds treffen auf das Erdmagnetfeld. Welches Leuchten sieht der Wichtel?` }
+    ] },
+    { word: "Lorentzkraft", alt: ["Lorentzkräfte"], stories: [
+      { pic: [["magnet", 115, 1.05], ["rentier", 230, .9]], make: n => `Die Wichtel bauen eine Elektronenstrahlröhre als Weihnachtsbeleuchtung. Als Rentier ${n.r} mit einem Magneten in die Nähe kommt, wird der Leuchtstrahl abgelenkt. Wie heißt die Kraft auf bewegte Ladungen in einem Magnetfeld?` },
+      { pic: [["magnet", 120, 1.1], ["wichtel", 235, .9, 160, "#e8b64a"]], make: () => `Bei der Leiterschaukel der Wichtel fließt Strom durch das Metallstück zwischen den Magnetpolen, und das Metallstück wird zur Seite gedrückt. Welche Kraft wirkt hier auf den stromdurchflossenen Leiter im Magnetfeld?` }
+    ] },
+    { word: "Leiterschaukel", alt: [], stories: [
+      { pic: [["magnet", 120, 1.1], ["wichtel", 235, .9]], make: n => `Wichtel ${n.w} hängt eine kleine Kupferschaukel zwischen die Pole eines Hufeisenmagneten und schließt sie an eine Batterie an. Beim Einschalten schwingt die Schaukel aus, perfekt zum Plätzchenschaukeln! Wie heißt dieser Versuch?` },
+      { pic: [["schneemann", 105, .9], ["magnet", 220, 1]], make: () => `Schneemann Frosti will der Klasse die Lorentzkraft zeigen. Er braucht einen Hufeisenmagneten, eine Stromquelle und ein bewegliches Leiterstück, das an zwei Drähten zwischen den Polen hängt. Wie heißt diese Versuchsanordnung?` }
+    ] },
+    { word: "Induktion", alt: ["elektromagnetische Induktion"], stories: [
+      { pic: [["rentier", 90, .9], ["spule", 200, 1], ["lampe", 280, .8]], make: n => `Rentier ${n.r} rennt mit einem Magneten am Halsband an einer Spule vorbei, und die angeschlossene Lampe blitzt kurz auf. Wie nennt man es, wenn durch ein sich änderndes Magnetfeld eine Spannung entsteht?` },
+      { pic: [["wichtel", 100, .95, 160, "#e8b64a"], ["kekse", 215, 1.1]], make: () => `In der Wichtelküche steht ein neuer Herd. Unter der Glasplatte ändert sich ständig ein Magnetfeld, und im Topfboden fließen Ströme, die ihn heiß machen. Die Platte selbst bleibt fast kalt. Nach welchem physikalischen Vorgang ist dieser Herd benannt?` }
+    ] },
+    { word: "Induktionsspannung", alt: ["induzierte Spannung"], stories: [
+      { pic: [["wichtel", 100, .95], ["lampe", 215, 1]], make: n => `Wichtel ${n.w} schüttelt eine Schüttel-Taschenlampe. Darin saust ein Magnet durch eine Spule. Zwischen den Enden der Spule kann man dabei eine Spannung messen. Wie heißt diese Spannung?` },
+      { pic: [["schneemann", 100, .9], ["spule", 220, 1.1]], make: () => `Frosti misst mit einem Spannungsmessgerät an einer Spule, während er einen Magneten hineinsteckt. Das Messgerät zeigt kurz einen Ausschlag, obwohl gar keine Batterie angeschlossen ist. Wie heißt diese Spannung?` }
+    ] },
+    { word: "Energieerhaltung", alt: ["Energieerhaltungssatz", "Energieerhaltungsprinzip"], stories: [
+      { pic: [["wichtel", 95, .95], ["rentier", 215, .9]], make: n => `Wichtel ${n.w} prahlt: „Mein Generator liefert mehr elektrische Energie, als ich an Bewegungsenergie hineinstecke!“ Rentier ${n.r} lacht nur. Welcher Grundsatz der Physik spricht gegen diese Erfindung?` },
+      { pic: [["schneemann", 100, .9], ["lampe", 210, 1]], make: () => `Frosti merkt: Je mehr Lämpchen er an seinen Fahrraddynamo anschließt, desto schwerer lässt sich das Rad drehen. Die elektrische Energie gibt es eben nicht geschenkt, sie stammt aus seiner Bewegungsenergie. Welcher Grundsatz steckt dahinter?` }
+    ] },
+    { word: "Elektromotor", alt: ["Motor", "Elektromotoren"], stories: [
+      { pic: [["wichtel", 95, .95, 160, "#2e4d7c"], ["geschenke", 215, .95]], make: () => `Die Spielzeugeisenbahn der Wichtel fährt, weil sich in der Lok eine stromdurchflossene Spule in einem Magnetfeld dreht. Elektrische Energie wird in Bewegungsenergie umgewandelt. Wie heißt dieses Bauteil?` },
+      { pic: [["schlitten", 115, 1.05], ["rentier", 240, .85]], make: () => `Der Weihnachtsmann will seinen Schlitten modernisieren: Statt der Rentiere soll ein Gerät den Schlitten antreiben, das elektrische Energie aus einem Akku in Bewegung umwandelt. Die Rentiere sind empört! Wie heißt das Gerät?` }
+    ] },
+    { word: "Generator", alt: ["Dynamo", "Generatoren"], stories: [
+      { pic: [["rentier", 110, 1], ["lampe", 230, .95]], make: n => `Rentier ${n.r} läuft in einem großen Laufrad. Das Rad dreht einen Magneten in einer Spule, und die Lichterkette am Stall leuchtet. Wie heißt ein Gerät, das Bewegungsenergie in elektrische Energie umwandelt?` },
+      { pic: [["tanne", 90, 1], ["wichtel", 205, .95]], make: () => `Am Nordpol steht ein Windrad, das die Wichtelwerkstatt mit Strom versorgt. In der Gondel dreht sich ein Magnet in Spulen. Wie heißt dieses Bauteil im Windrad?` }
+    ] },
+    { word: "Windungszahl", alt: ["Windungsanzahl", "Windungen", "Anzahl der Windungen"], stories: [
+      { pic: [["schneemann", 100, .9], ["spule", 220, 1.1]], make: n => `Frosti möchte, dass seine Spule eine größere Induktionsspannung liefert, ohne den Magneten schneller zu bewegen. Wichtel ${n.w} wickelt einfach viel mehr Draht auf die Spule. Welche Größe der Spule wurde erhöht?` },
+      { pic: [["spule", 100, 1], ["spule", 220, 1.2]], make: () => `Am Transformator der Wichtelwerkstatt hat die eine Spule 100 Wicklungen, die andere 1000. Die Spannungen verhalten sich genau wie diese Zahlen. Wie nennt man die Anzahl der Drahtwicklungen einer Spule?` }
+    ] },
+    { word: "Transformator", alt: ["Trafo", "Transformatoren"], stories: [
+      { pic: [["spule", 100, 1], ["spule", 205, 1], ["lampe", 280, .8]], make: n => `Die neue Lichterkette braucht nur 12 Volt, aus der Steckdose kommen aber 230 Volt. Wichtel ${n.w} baut ein Gerät aus zwei Spulen auf einem gemeinsamen Eisenkern dazwischen. Wie heißt dieses Gerät?` },
+      { pic: [["wichtel", 95, .95, 160, "#e8b64a"], ["spule", 215, 1.1]], make: () => `In der Wichtelwerkstatt brummt ein Kasten mit zwei Spulen und einem Eisenkern. Er macht aus der Netzspannung die kleine Spannung für die elektrische Eisenbahn. Wie heißt dieser brummende Kasten?` }
+    ] },
+    { word: "Induktionsstrom", alt: ["Induktionsströme", "induzierter Strom", "Wirbelstrom", "Wirbelströme"], stories: [
+      { pic: [["schneemann", 95, .9], ["spule", 200, 1], ["lampe", 280, .8]], make: n => `Frosti verbindet die Enden seiner Spule mit einem Lämpchen zu einem geschlossenen Stromkreis. Als Rentier ${n.r} einen Magneten hineinstößt, leuchtet das Lämpchen. Wie heißt der Strom, der hier fließt?` },
+      { pic: [["magnet", 115, 1.05], ["wichtel", 230, .9]], make: () => `Die Wichtel lassen einen starken Magneten durch ein Kupferrohr fallen. Er schwebt erstaunlich langsam nach unten! In der Rohrwand fließen Ströme, deren Magnetfeld den Magneten bremst. Wie heißen diese Ströme?` }
+    ] },
+    { word: "Drei-Finger-Regel", alt: ["UVW-Regel", "Dreifingerregel", "Linke-Hand-Regel", "Rechte-Hand-Regel"], stories: [
+      { pic: [["wichtel", 110, 1], ["magnet", 225, 1]], make: n => `Wichtel ${n.w} will vorhersagen, in welche Richtung die Leiterschaukel ausschlägt. Dazu werden Daumen, Zeigefinger und Mittelfinger rechtwinklig abgespreizt: Ursache, Vermittlung, Wirkung. Wie heißt diese Regel?` },
+      { pic: [["rentier", 150, 1.1]], make: n => `Rentier ${n.r} ist traurig: Mit Hufen statt Fingern kann es eine wichtige Regel nicht anwenden, mit der man die Richtung der Lorentzkraft bestimmt. Wie heißt diese Regel?` }
+    ] },
+    { word: "Ladungen", alt: ["Ladung", "Ladungsträger", "elektrische Ladungen"], stories: [
+      { pic: [["rentier", 115, 1], ["wichtel", 235, .9]], make: () => `Beim Kämmen der Rentierfelle knistert es, und die Haare stehen zu Berge. Der Kamm hat Elektronen abgestreift. Elektronen und Protonen tragen nämlich elektrische …` },
+      { pic: [["wichtel", 105, .95, 160, "#2e4d7c"], ["magnet", 220, 1]], make: n => `Wichtel ${n.w} fragt sich, worauf die Lorentzkraft eigentlich wirkt. Die Antwort: auf elektrische …, die sich durch ein Magnetfeld bewegen.` }
+    ] },
+    { word: "Strom", alt: ["elektrischer Strom", "Stromstärke"], stories: [
+      { pic: [["tanne", 105, 1.1], ["lampe", 220, 1]], make: () => `In der Lichterkette am Weihnachtsbaum bewegen sich Elektronen gerichtet durch die Drähte. Wie nennt man diese gerichtete Bewegung von Ladungen? Elektrischer …` },
+      { pic: [["schneemann", 105, .9], ["magnet", 220, 1]], make: () => `Schneemann Frosti wundert sich: Der Draht der Leiterschaukel wird nur dann zur Seite gedrückt, wenn die Batterie angeschlossen ist. Die Lorentzkraft wirkt eben nur, wenn durch den Leiter … fließt.` }
+    ] }
+  ];
+  const norm = (s) => String(s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z]/g, "");
+  function pickWord(exclude) {
+    const used = new Set(state.usedWords);
+    let pool = WORDS.filter(w => !used.has(w.word) && w.word !== exclude);
+    if (!pool.length) pool = WORDS.filter(w => w.word !== exclude);
+    return pickOne(pool);
+  }
+  function makeTask(day, exclude) {
+    const w = pickWord(exclude);
+    const st = pickOne(w.stories);
+    return { day, word: w.word, accept: [w.word, ...w.alt].map(norm), text: st.make(names()), pic: st.pic, tips: 0 };
+  }
+  function showPic(pic) {
+    const f = $("taskPic");
+    if (!pic) { f.hidden = true; f.textContent = ""; return; }
+    f.innerHTML = scene(pic);
+    f.hidden = false;
+  }
+
+  /* ---------- Word input ---------- */
+  const KEYS = ["QWERTZUIOPÜ", "ASDFGHJKLÖÄ", "YXCVBNM-ß"];
+  function buildKeyboard() {
+    const kb = $("kb");
+    kb.textContent = "";
+    KEYS.forEach((row, i) => {
+      const r = document.createElement("div"); r.className = "kb-row";
+      row.split("").forEach(k => { const b = document.createElement("button"); b.type = "button"; b.textContent = k; b.dataset.k = k; r.append(b); });
+      if (i === 2) { const b = document.createElement("button"); b.type = "button"; b.textContent = "⌫"; b.dataset.k = "back"; b.className = "wide"; b.setAttribute("aria-label", "Letzten Buchstaben löschen"); r.append(b); }
+      kb.append(r);
+    });
+  }
+  $("kb").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || !task || solvedDay) return;
+    const inp = $("wordInput");
+    if (b.dataset.k === "back") inp.value = inp.value.slice(0, -1);
+    else inp.value += inp.value ? b.dataset.k.toLowerCase() : b.dataset.k;
+    inputChanged();
+  });
+  function pattern() {
+    const w = task.word;
+    let letters = 0;
+    return w.split("").map(ch => {
+      if (ch === "-") return "-";
+      letters++;
+      return letters <= task.tips ? ch : "_";
+    }).join("\u2009");
+  }
+  function showPattern() {
+    const p = $("wordPattern");
+    if (!state.showLength && !task.tips) { p.hidden = true; return; }
+    p.hidden = false;
+    p.textContent = state.showLength ? pattern() : task.word.slice(0, task.tips) + " …";
+    const n = task.word.replace(/-/g, "").length;
+    $("wordCount").textContent = state.showLength ? n + " Buchstaben" : "";
+  }
+  function inputChanged() {
+    $("wordInput").classList.remove("wrong", "right");
+    if ($("feedback").classList.contains("bad")) { $("feedback").textContent = ""; $("feedback").className = "feedback"; }
+  }
+  $("wordInput").addEventListener("input", inputChanged);
+  $("tipBtn").addEventListener("click", () => {
+    if (!task || solvedDay) return;
+    const n = task.word.replace(/-/g, "").length;
+    if (task.tips < n - 1) task.tips++;
+    showPattern();
+  });
+
+  /* ---------- Task overlay ---------- */
+  function renderTaskText() {
+    const box = $("taskText");
+    box.textContent = "";
+    const p = document.createElement("p"); p.className = "story"; p.textContent = task.text; box.append(p);
+    $("taskHint").textContent = "Gesucht ist ein Lösungswort. Tippt es ein und drückt auf „Türchen öffnen“.";
+    $("wordInput").value = "";
+    inputChanged();
+    showPattern();
+    showPic(task.pic);
+  }
+  function setDoorVisual(day, opened) {
+    const big = $("bigDoor");
+    big.className = "big-door" + (day === 24 ? " d24" : "") + (opened ? " opened" : "");
+    const idx = DOOR_ORDER.indexOf(day);
+    $("bigLeaf").style.setProperty("--c", day === 24 ? "var(--gold)" : ["var(--pine)","var(--berry)","var(--spruce)"][idx % 3]);
+    $("bigNum").textContent = day;
+    $("bigLeaf").querySelectorAll(".deco, .cap").forEach(d => d.remove());
+    $("bigLeaf").prepend(...decoNodes(day, idx), capNode());
+    $("bigInside").textContent = PICS[day - 1];
+  }
+  function showOverlay(id) {
+    lastFocus = document.activeElement;
+    $(id).hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+  function hideOverlay(id) {
+    $(id).hidden = true;
+    if ($("taskOverlay").hidden && $("settingsOverlay").hidden) document.body.style.overflow = "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function openTask(day) {
+    task = makeTask(day);
+    solvedDay = null;
+    setDoorVisual(day, false);
+    $("taskEyebrow").textContent = "Türchen " + day;
+    $("taskTitle").textContent = current + " hat Türchen " + day + " gewählt";
+    $("taskLead").textContent = "Überlegt gemeinsam. Dann tippt " + current + " das Lösungswort ein.";
+    $("taskPart").hidden = false;
+    $("rewardPart").hidden = true;
+    $("feedback").textContent = ""; $("feedback").className = "feedback";
+    $("newTaskBtn").hidden = false;
+    renderTaskText();
+    showOverlay("taskOverlay");
+    $("wordInput").focus();
+  }
+  function showOpened(day) {
+    const o = state.opened[day];
+    task = null; solvedDay = day;
+    setDoorVisual(day, true);
+    showPic(o.pic);
+    $("taskEyebrow").textContent = "Türchen " + day;
+    $("taskTitle").textContent = "Geöffnet von " + (o.name || "einem Kind");
+    $("taskPart").hidden = true;
+    $("rewardPart").hidden = false;
+    $("rightMsg").textContent = "";
+    if (o.story) { $("recapStory").textContent = o.story; $("recapStory").hidden = false; } else $("recapStory").hidden = true;
+    $("recapSol").textContent = o.word ? "Lösungswort: " + o.word : "";
+    $("rewardWho").textContent = (o.name || "Das Kind") + " hat bekommen:";
+    $("rewardWhat").textContent = o.reward || rewardFor(day);
+    showOverlay("taskOverlay");
+    $("doneBtn").focus();
+  }
+  const wrongMsg = () => pickOne(["Leider nicht. Überlegt noch einmal!", "Das ist es noch nicht. Schaut euch die Geschichte noch einmal genau an.", "Knapp daneben ist auch vorbei. Versucht es nochmal!"]);
+  function check() {
+    if (!task || solvedDay) return;
+    const fb = $("feedback"), inp = $("wordInput");
+    const v = norm(inp.value);
+    const bad = (msg, shake) => {
+      fb.className = "feedback bad"; fb.textContent = msg;
+      if (shake) { inp.classList.remove("wrong"); void inp.offsetWidth; inp.classList.add("wrong"); }
+    };
+    if (!v) return bad("Erst das Lösungswort eintippen.", false);
+    if (task.accept.includes(v)) return solve();
+    if (v.length >= 4 && norm(task.word).includes(v)) return bad("Fast! Es fehlt noch ein Wortteil.", true);
+    bad(wrongMsg(), true);
+  }
+  function solve() {
+    const day = task.day;
+    solvedDay = day;
+    $("wordInput").classList.add("right");
+    $("wordInput").value = task.word;
+    const reward = rewardFor(day);
+    state.opened[day] = { name: current, picture: PICS[day - 1], reward, story: task.text, pic: task.pic, word: task.word, at: Date.now() };
+    state.turns.push(current);
+    state.usedWords.push(task.word);
+    save();
+    $("bigDoor").classList.add("opened");
+    $("newTaskBtn").hidden = true;
+    setTimeout(() => {
+      $("taskPart").hidden = true;
+      $("rewardPart").hidden = false;
+      $("rightMsg").textContent = "Richtig!";
+      $("recapStory").hidden = true;
+      $("recapSol").textContent = "Lösungswort: " + task.word;
+      $("rewardWho").textContent = current + " bekommt:";
+      $("rewardWhat").textContent = reward;
+      $("doneBtn").focus();
+      confetti();
+    }, reduce ? 0 : 650);
+  }
+  function resetDraw() {
+    current = null;
+    $("who").className = "who idle";
+    $("who").textContent = "Wer ist heute Weihnachtswichtel?";
+    $("drawHint").textContent = "Das gezogene Kind sucht sich danach ein Türchen aus.";
+    $("drawBtn").textContent = "🎲 Kind ziehen";
+  }
+  function closeTask() {
+    hideOverlay("taskOverlay");
+    if (solvedDay && task) { resetDraw(); render(); }
+    task = null; solvedDay = null;
+    stopConfetti();
+  }
+  $("checkBtn").addEventListener("click", check);
+  $("newTaskBtn").addEventListener("click", () => { if (!task) return; task = makeTask(task.day, task.word); renderTaskText(); $("wordInput").focus(); });
+  $("doneBtn").addEventListener("click", closeTask);
+  $("taskClose").addEventListener("click", closeTask);
+  $("wordInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } });
+
+  document.addEventListener("keydown", (e) => {
+    if (!$("taskOverlay").hidden) {
+      if (e.key === "Escape") closeTask();
+    } else if (!$("settingsOverlay").hidden && e.key === "Escape") {
+      hideOverlay("settingsOverlay");
+    }
+  });
+
+  /* ---------- Settings ---------- */
+  let resetArmed = false, resetTimer = null;
+  function openSettings() {
+    $("fClass").value = state.className || "";
+    $("fNames").value = state.names.join("\n");
+    $("fRewards").value = state.rewards.join("\n");
+    $("fOnce").checked = !!state.onceEach;
+    $("fLength").checked = !!state.showLength;
+    disarmReset();
+    showOverlay("settingsOverlay");
+    $("fNames").focus();
+  }
+  function disarmReset() {
+    resetArmed = false; clearTimeout(resetTimer);
+    $("resetBtn").classList.remove("armed");
+    $("resetBtn").textContent = "Kalender zurücksetzen";
+  }
+  $("openSettings").addEventListener("click", openSettings);
+  $("settingsClose").addEventListener("click", () => hideOverlay("settingsOverlay"));
+  $("settingsCancel").addEventListener("click", () => hideOverlay("settingsOverlay"));
+  $("resetBtn").addEventListener("click", () => {
+    if (!resetArmed) {
+      resetArmed = true;
+      $("resetBtn").classList.add("armed");
+      $("resetBtn").textContent = "Wirklich alles zurücksetzen?";
+      resetTimer = setTimeout(disarmReset, 5000);
+      return;
+    }
+    disarmReset();
+    state.opened = {}; state.turns = []; state.usedWords = [];
+    resetDraw();
+    save(); render();
+    hideOverlay("settingsOverlay");
+    toast("Alle Türchen sind wieder geschlossen.");
+  });
+  $("settingsForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const names = [...new Set($("fNames").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean))].slice(0, 60);
+    const rewards = $("fRewards").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 24);
+    state.names = names;
+    state.rewards = rewards.length ? rewards : clone(DEFAULT_STATE.rewards);
+    state.className = $("fClass").value.trim() || "Klasse 10a";
+    state.onceEach = $("fOnce").checked;
+    state.showLength = $("fLength").checked;
+    if (current && !names.includes(current)) resetDraw();
+    save(); render();
+    hideOverlay("settingsOverlay");
+    toast("Einstellungen gespeichert.");
+  });
+
+  /* ---------- Toast ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+  }
+
+  /* ---------- Confetti (stars and flakes) ---------- */
+  let confRAF = null;
+  function confetti() {
+    if (reduce) return;
+    const cv = $("confetti"), ctx = cv.getContext("2d");
+    const r = cv.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cols = ["#e8b64a", "#f3d58f", "#9d3443", "#235b4b", "#2e4d7c"];
+    const parts = Array.from({ length: 90 }, () => ({
+      x: r.width * (0.2 + Math.random() * 0.6), y: r.height * 0.35,
+      vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 9 - 3,
+      s: 5 + Math.random() * 7, rot: Math.random() * 6, vr: (Math.random() - .5) * .3,
+      c: pickOne(cols), star: Math.random() < .5
+    }));
+    const start = performance.now();
+    const step = (now) => {
+      ctx.clearRect(0, 0, r.width, r.height);
+      parts.forEach(p => {
+        p.vy += 0.25; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.vx *= 0.99;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+        if (p.star) {
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) { const rad = i % 2 ? p.s * .45 : p.s; const an = i * Math.PI / 5; ctx.lineTo(Math.cos(an) * rad, Math.sin(an) * rad); }
+          ctx.closePath(); ctx.fill();
+        } else ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+        ctx.restore();
+      });
+      if (now - start < 2600) confRAF = requestAnimationFrame(step); else ctx.clearRect(0, 0, r.width, r.height);
+    };
+    cancelAnimationFrame(confRAF);
+    confRAF = requestAnimationFrame(step);
+  }
+  function stopConfetti() {
+    cancelAnimationFrame(confRAF);
+    const cv = $("confetti"); const ctx = cv.getContext("2d"); ctx.clearRect(0, 0, cv.width, cv.height);
+  }
+
+  /* ---------- Snowfall ---------- */
+  (function snow() {
+    // two layers: small flakes behind the doors, a few big ones in front
+    const layers = [
+      { cv: $("snow"), dens: 1 / 13000, max: 120, size: [1.2, 4.2], speed: [.3, .9], alpha: .8 },
+      { cv: $("snowFront"), dens: reduce ? 0 : 1 / 55000, max: 30, size: [4.5, 8.5], speed: [.7, 1.5], alpha: .9 }
+    ];
+    let W = 0, H = 0;
+    const between = (a) => a[0] + Math.random() * (a[1] - a[0]);
+    function flake(L) { return { x: Math.random() * W, y: Math.random() * H, r: between(L.size), v: between(L.speed), d: Math.random() * 6, rot: Math.random() * Math.PI, vr: (Math.random() - .5) * .012 }; }
+    function size() {
+      const dpr = window.devicePixelRatio || 1;
+      W = window.innerWidth; H = window.innerHeight;
+      layers.forEach(L => {
+        L.ctx = L.cv.getContext("2d");
+        L.cv.width = W * dpr; L.cv.height = H * dpr; L.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        L.flakes = Array.from({ length: Math.round(Math.min(L.max, W * H * L.dens)) }, () => flake(L));
+      });
+    }
+    function drawFlake(c, f) {
+      c.save(); c.translate(f.x, f.y); c.rotate(f.rot);
+      if (f.r < 2) { c.beginPath(); c.arc(0, 0, f.r * .8, 0, Math.PI * 2); c.fill(); }
+      else {
+        const r = f.r;
+        c.lineWidth = Math.max(1, r * .2);
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          c.moveTo(0, 0); c.lineTo(0, -r);
+          c.moveTo(0, -r * .55); c.lineTo(-r * .3, -r * .8);
+          c.moveTo(0, -r * .55); c.lineTo(r * .3, -r * .8);
+          c.rotate(Math.PI / 3);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+    function paint() {
+      layers.forEach(L => {
+        const c = L.ctx;
+        c.clearRect(0, 0, W, H);
+        c.fillStyle = c.strokeStyle = "rgba(244,240,230," + L.alpha + ")";
+        c.lineCap = "round";
+        L.flakes.forEach(f => drawFlake(c, f));
+      });
+    }
+    function tick(t) {
+      layers.forEach(L => L.flakes.forEach(f => {
+        f.y += f.v; f.x += Math.sin(t / 1600 + f.d) * .35; f.rot += f.vr;
+        if (f.y > H + 12) { f.y = -12; f.x = Math.random() * W; }
+      }));
+      paint();
+      requestAnimationFrame(tick);
+    }
+    size(); window.addEventListener("resize", size);
+    if (reduce) paint(); else requestAnimationFrame(tick);
+  })();
+
+  buildKeyboard();
+  render();
+  load();
+})();
+</script>
+
+</body>
+</html>
